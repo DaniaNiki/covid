@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="COVID Epidemic Dataset — интерактивный дашборд" />
+  <title>COVID Dataset — визуализация</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    /* Cursor Canvas dark tokens (canvasPaletteDark) */
+    :root {
+      --text-primary: #E4E4E4EB;
+      --text-secondary: #E4E4E48D;
+      --text-tertiary: #E4E4E45E;
+      --text-quaternary: #E4E4E442;
+      --bg-editor: #181818;
+      --bg-chrome: #141414;
+      --fill-tertiary: #E4E4E411;
+      --fill-quaternary: #E4E4E40A;
+      --stroke-primary: #E4E4E433;
+      --stroke-secondary: #E4E4E41F;
+      --stroke-tertiary: #E4E4E414;
+      --accent: #599CE7;
+      --link: #87c3ff;
+      --success: #3FA266;
+      --warning: #C9A227;
+      --danger: #CF2D56;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 20px;
+      background: var(--bg-chrome);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .h1 {
+      font-size: 24px;
+      line-height: 30px;
+      font-weight: 590;
+      letter-spacing: -0.02em;
+    }
+
+    .caption {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-tertiary);
+      margin-top: 6px;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--stroke-secondary);
+      margin: 4px 0;
+    }
+
+    .h2 {
+      font-size: 18px;
+      line-height: 24px;
+      font-weight: 590;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .section-lead {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-tertiary);
+      margin-bottom: 12px;
+    }
+
+    /* KPI — Canvas Stat grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat {
+      padding: 4px 0;
+    }
+
+    .stat.featured .stat-value { color: var(--accent); }
+
+    .stat-value {
+      font-size: 24px;
+      line-height: 30px;
+      font-weight: 590;
+      color: var(--text-primary);
+      display: block;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-tertiary);
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Charts — mix open layout + subtle panels (not uniform card wall) */
+    .chart-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .chart-grid-4 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .chart-grid-2, .chart-grid-4 { grid-template-columns: 1fr; }
+    }
+
+    .chart-panel {
+      background: var(--fill-quaternary);
+      border: 1px solid var(--stroke-tertiary);
+      border-radius: 6px;
+      padding: 14px 16px 12px;
+    }
+
+    .chart-panel--wide {
+      grid-column: 1 / -1;
+    }
+
+    .chart-title {
+      font-size: 16px;
+      line-height: 22px;
+      font-weight: 590;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 240px;
+    }
+
+    .chart-wrap--sm { height: 200px; }
+
+    .chart-foot {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-quaternary);
+      margin-top: 8px;
+    }
+
+    /* Insights — Canvas Table style */
+    .table-wrap {
+      border: 1px solid var(--stroke-secondary);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th {
+      text-align: left;
+      font-weight: 590;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-tertiary);
+      padding: 10px 14px;
+      background: var(--fill-quaternary);
+      border-bottom: 1px solid var(--stroke-secondary);
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--stroke-tertiary);
+      color: var(--text-secondary);
+      vertical-align: top;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    td.num {
+      width: 36px;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .err {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--danger);
+      background: #CF2D5614;
+      color: var(--text-primary);
+      font-size: 14px;
+    }
+
+    .page-footer {
+      font-size: 12px;
+      color: var(--text-quaternary);
+      text-align: center;
+      padding-top: 8px;
+    }
+
+    .page-footer a {
+      color: var(--link);
+      text-decoration: none;
+    }
+
+    .page-footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div id="err" class="err" role="alert"></div>
+
+    <header>
+      <h1 class="h1" id="title">COVID Epidemic Dataset</h1>
+      <p class="caption" id="subtitle">Загрузка данных…</p>
+    </header>
+
+    <div class="kpi-grid" id="stats"></div>
+
+    <hr class="divider" />
+
+    <section>
+      <h2 class="h2">Глобальная динамика</h2>
+      <p class="section-lead">Агрегаты по месяцам · 2020-01 — 2023-11 · источник: covid_features.csv</p>
+      <div class="chart-grid-2">
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Новые случаи и смерти (глобально)</figcaption>
+          <div class="chart-wrap"><canvas id="c1" aria-label="Случаи и смерти по месяцам"></canvas></div>
+          <p class="chart-foot">Ось Y слева: случаи, млн/день · справа: смерти, тыс./день</p>
+        </figure>
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Rt и вакцинации</figcaption>
+          <div class="chart-wrap"><canvas id="c2" aria-label="Rt и вакцинации"></canvas></div>
+          <p class="chart-foot">Rt approx (среднее) · вакцинации, млн доз/день</p>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="h2">Волны вариантов</h2>
+      <p class="section-lead">Средние new_cases и доля дней in_wave по dominant_variant</p>
+      <div class="chart-grid-2">
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Средние случаи по волне</figcaption>
+          <div class="chart-wrap"><canvas id="c3"></canvas></div>
+          <p class="chart-foot">Ось X: log₁₀(средние new_cases) — иначе Original/Alpha/Delta не видны рядом с Omicron</p>
+        </figure>
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Доля дней в волне (%)</figcaption>
+          <div class="chart-wrap"><canvas id="c4"></canvas></div>
+          <p class="chart-foot">Доля country-days с in_wave = 1</p>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="h2">Доход и география</h2>
+      <p class="section-lead">Вакцинация, severity и суммарные случаи по группам</p>
+      <div class="chart-grid-2">
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Вакцинация и severity по уровню дохода</figcaption>
+          <div class="chart-wrap"><canvas id="c5"></canvas></div>
+          <p class="chart-foot">Вакцинация, % · severity ×100</p>
+        </figure>
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Случаи по континентам</figcaption>
+          <div class="chart-wrap"><canvas id="c6"></canvas></div>
+          <p class="chart-foot">Сумма new_cases, млн · доли по континенту</p>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="h2">Паттерны transmission</h2>
+      <p class="section-lead">День недели, плотность населения, тренд и фаза волны</p>
+      <div class="chart-grid-4">
+        <figure class="chart-panel">
+          <figcaption class="chart-title">День недели vs new_cases</figcaption>
+          <div class="chart-wrap chart-wrap--sm"><canvas id="c7"></canvas></div>
+          <p class="chart-foot">Средние new_cases, тыс.</p>
+        </figure>
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Плотность vs transmission</figcaption>
+          <div class="chart-wrap chart-wrap--sm"><canvas id="c8"></canvas></div>
+          <p class="chart-foot">Средние new_cases, тыс.</p>
+        </figure>
+        <figure class="chart-panel">
+          <figcaption class="chart-title">7-дневный тренд</figcaption>
+          <div class="chart-wrap chart-wrap--sm"><canvas id="c9"></canvas></div>
+          <p class="chart-foot">Доля наблюдений, %</p>
+        </figure>
+        <figure class="chart-panel">
+          <figcaption class="chart-title">Фазы волны (wave_phase)</figcaption>
+          <div class="chart-wrap chart-wrap--sm"><canvas id="c10"></canvas></div>
+          <p class="chart-foot">Доля наблюдений, %</p>
+        </figure>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section>
+      <h2 class="h2">Ключевые выводы</h2>
+      <p class="section-lead">10 инсайтов из агрегированного датасета</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Инсайт</th></tr>
+          </thead>
+          <tbody id="insights"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Статический дашборд · <code>data/dashboard/</code> ·
+      <a href="https://pages.github.com/">GitHub Pages</a>
+    </footer>
+  </div>
+
+  <script>
+    const C = {
+      accent: '#599CE7',
+      link: '#87c3ff',
+      success: '#3FA266',
+      warning: '#C9A227',
+      danger: '#CF2D56',
+      muted: '#E4E4E48D',
+      quaternary: '#E4E4E442',
+      grid: '#E4E4E414',
+      series: ['#599CE7', '#87c3ff', '#3FA266', '#C9A227', '#CF2D56', '#E4E4E48D'],
+    };
+
+    const font = { family: '"Segoe UI", system-ui, sans-serif' };
+
+    function chartFont(color) {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            labels: { color: C.muted, font, boxWidth: 12, padding: 14 },
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: C.muted, font, maxRotation: 45, autoSkip: true, maxTicksLimit: 14 },
+            grid: { color: C.grid },
+            border: { color: C.grid },
+          },
+          y: {
+            ticks: { color: C.muted, font },
+            grid: { color: C.grid },
+            border: { color: C.grid },
+          },
+        },
+      };
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('err');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function renderKpi(kpi) {
+      document.getElementById('stats').innerHTML = kpi
+        .map((k, i) => `
+          <div class="stat${i === 0 ? ' featured' : ''}">
+            <span class="stat-value">${k.value}</span>
+            <span class="stat-label">${k.label}</span>
+          </div>`)
+        .join('');
+    }
+
+    function renderInsights(list) {
+      document.getElementById('insights').innerHTML = list
+        .map((t, i) => `<tr><td class="num">${i + 1}</td><td>${t}</td></tr>`)
+        .join('');
+    }
+
+    function buildCharts(d) {
+      const base = chartFont();
+      const m = d.monthly;
+
+      new Chart(document.getElementById('c1'), {
+        type: 'line',
+        data: {
+          labels: m.labels,
+          datasets: [
+            { label: 'Случаи (млн/день)', data: m.cases_mln, borderColor: C.accent, borderWidth: 2, tension: 0.15, pointRadius: 0 },
+            { label: 'Смерти (тыс./день)', data: m.deaths_k, borderColor: C.danger, borderWidth: 2, tension: 0.15, yAxisID: 'y1', pointRadius: 0 },
+          ],
+        },
+        options: {
+          ...base,
+          scales: {
+            ...base.scales,
+            y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.muted, font }, border: { color: C.grid } },
+          },
+        },
+      });
+
+      new Chart(document.getElementById('c2'), {
+        type: 'line',
+        data: {
+          labels: m.labels,
+          datasets: [
+            { label: 'Rt approx', data: m.rt_approx, borderColor: C.warning, borderWidth: 2, spanGaps: true, tension: 0.15, pointRadius: 0 },
+            { label: 'Вакцинации (млн)', data: m.vax_mln, borderColor: C.success, borderWidth: 2, tension: 0.15, pointRadius: 0 },
+          ],
+        },
+        options: base,
+      });
+
+      const w = d.waves;
+      const waveCasesRaw = w.avg_cases;
+      const waveCasesLog = waveCasesRaw.map((v) => Math.log10(v));
+      new Chart(document.getElementById('c3'), {
+        type: 'bar',
+        data: {
+          labels: w.labels,
+          datasets: [{
+            label: 'log₁₀(средние new_cases)',
+            data: waveCasesLog,
+            backgroundColor: C.accent,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: {
+            legend: { labels: { color: C.muted, font, boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const raw = waveCasesRaw[ctx.dataIndex];
+                  return ` ${Number(raw).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} случаев/день`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              min: 0,
+              max: 7,
+              ticks: { color: C.muted, font, stepSize: 1 },
+              grid: { color: C.grid },
+              border: { color: C.grid },
+              title: { display: true, text: 'log₁₀(средние new_cases)', color: C.quaternary, font: { size: 11 } },
+            },
+            y: {
+              ticks: { color: C.muted, font },
+              grid: { display: false },
+              border: { color: C.grid },
+            },
+          },
+        },
+      });
+
+      new Chart(document.getElementById('c4'), {
+        type: 'bar',
+        data: {
+          labels: w.labels,
+          datasets: [{ label: '% в волне', data: w.in_wave_pct, backgroundColor: C.warning }],
+        },
+        options: base,
+      });
+
+      const inc = d.income;
+      new Chart(document.getElementById('c5'), {
+        type: 'bar',
+        data: {
+          labels: inc.labels,
+          datasets: [
+            { label: 'Вакцинация %', data: inc.vax_pct, backgroundColor: C.success },
+            { label: 'Severity ×100', data: inc.severity_x100, backgroundColor: C.danger },
+          ],
+        },
+        options: base,
+      });
+
+      new Chart(document.getElementById('c6'), {
+        type: 'doughnut',
+        data: {
+          labels: d.continent.labels,
+          datasets: [{ data: d.continent.cases_mln, backgroundColor: C.series, borderWidth: 0 }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { color: C.muted, font, padding: 12 } } },
+        },
+      });
+
+      new Chart(document.getElementById('c7'), {
+        type: 'bar',
+        data: {
+          labels: d.dow.labels,
+          datasets: [{ label: 'тыс. случаев', data: d.dow.avg_cases_k, backgroundColor: C.accent }],
+        },
+        options: base,
+      });
+
+      new Chart(document.getElementById('c8'), {
+        type: 'bar',
+        data: {
+          labels: d.density.labels,
+          datasets: [{ label: 'тыс. new_cases', data: d.density.avg_cases_k, backgroundColor: C.danger }],
+        },
+        options: base,
+      });
+
+      const pieOpts = {
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: C.muted, font, padding: 10 } } },
+      };
+
+      new Chart(document.getElementById('c9'), {
+        type: 'pie',
+        data: {
+          labels: d.trend.labels,
+          datasets: [{ data: d.trend.share_pct, backgroundColor: [C.success, C.muted, C.danger], borderWidth: 0 }],
+        },
+        options: pieOpts,
+      });
+
+      new Chart(document.getElementById('c10'), {
+        type: 'pie',
+        data: {
+          labels: d.phase.labels,
+          datasets: [{ data: d.phase.share_pct, backgroundColor: [C.muted, C.danger, C.warning, C.success], borderWidth: 0 }],
+        },
+        options: pieOpts,
+      });
+    }
+
+    async function init() {
+      try {
+        const res = await fetch('dashboard-data.json');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        document.getElementById('title').textContent = data.meta.title;
+        document.getElementById('subtitle').textContent = data.meta.subtitle;
+        renderKpi(data.kpi);
+        renderInsights(data.insights);
+        buildCharts(data);
+      } catch (e) {
+        showError('Не удалось загрузить dashboard-data.json. Запустите: python docs/build_data.py');
+        console.error(e);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
